@@ -16,7 +16,7 @@ It is **one file you drop in**. It works with the **official Darner**, with **CN
 
 ## Who you can play as
 
-**Everyone.** All 312 of the game's story characters are in the list, for Lucia and for Jason alike. Lucia and Jason are set separately, and either can stay as themselves.
+The picker offers 2,197 models from Modmee's roster, including named characters, unnamed roles, and ambient NPCs. Lucia and Jason are set separately, and either can stay as themselves.
 
 The list is in groups:
 
@@ -33,10 +33,10 @@ The list is in groups:
   The other protagonist is at the end of this group (Jason for Lucia, Lucia for Jason), marked Experimental.
 
 - **Women** (for Lucia) or **Men** (for Jason): everyone else of the protagonist's own kind.
-- **Others**: characters whose name does not say which they are.
+- **Others** holds characters without a gender classification.
 - **Experimental**: men for Lucia, women for Jason. The character goes on the protagonist's own skeleton, so some look wrong; men on Lucia have stretched hands. Lucia as Jason and Jason as Lucia are experimental the same way.
 
-Each character comes with their own outfits, from 9 for Mandy to 45 for Cal and Raul. Most of the 312 have not been tried yet; tell us who works and who doesn't.
+Wearable characters use their own outfits, from 9 for Mandy to 45 for Cal and Raul. The expanded roster still needs in-game testing.
 
 ## Screenshots
 
@@ -147,7 +147,7 @@ A save made as another character keeps that character's clothes as the protagoni
 
 ## Known issues
 
-- **Most of the 312 characters have not been tried.** The main cast are the tested ones. Some of the others may look odd, and a character the game gives no outfits can't be worn.
+- **The main cast are the tested characters.** Some of the others may look odd, and a character the game gives no outfits can't be worn.
 - **Experimental characters** (men on Lucia, women on Jason) can look wrong on the protagonist's skeleton (men on Lucia have stretched hands); their own body avoids that. The groups are sorted by the characters' names, so a few may be in the wrong group or under "Others".
 - **After changing character, the wardrobe needs one save and load** before it applies outfits to the new character (step 3 above). Without it, the wardrobe shows the outfit but does not put it on, and body armour does not show on the character.
 - **Jason's side is newer and less tested than Lucia's.**
@@ -160,6 +160,10 @@ A save made as another character keeps that character's clothes as the protagoni
 - **With their own body, the game's wardrobe is not used** (see "Their own body"). Dress the character from the Outfit row in F5.
 - **After switching between Lucia and Jason** with their own body on both, if a bar looks wrong, save and load once.
 - **A change of Body or Moves applies after a load**, not at once.
+
+## Unreleased
+
+- **Expanded character picker.** Lucia and Jason can each choose from 2,197 models in the Modmee roster, up from 312. The list adds all 332 unnamed roles with their gender labels, plus ambient NPCs. The CNF, Darner, and VODKA DLLs include the expanded roster.
 
 ## New in alpha 2.3
 
@@ -227,4 +231,5 @@ This mod grew out of [The Vicky Mod](https://github.com/Sweet-Victory/vicki-mod)
 The mod is GPL-3.0-or-later (see `LICENSE`). The complete source is in `source\`; build it with `cargo build --release` in that folder.
 
 - The hook mechanism is ported from Darner (`callhook`, by TrustNo1 and Darner's contributors).
+- The roster comes from [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor/blob/744dc73b2c0776e05d58d657e622eca811c68b43/plugins/modmee_people.txt). Modmee credits Kerosene and Menyoo DX12 for the extended model list in its [wardrobe credits](https://github.com/Modmee/modmee-character-editor/blob/744dc73b2c0776e05d58d657e622eca811c68b43/NOTICE-wardrobe.md).
 - Everything else is this mod's own code, carried over from The Vicky Mod.

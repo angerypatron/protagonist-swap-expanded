@@ -1,12 +1,69 @@
-# Writes src\roster.rs: the story characters the mod offers, from the `peds` list of Menyoo DX12's
-# names.json (joeplenty/menyoo-dx12, MIT licence): every model named cs_*, with its 64-bit model
-# key, an id (the model's name without cs_) and the name shown in the menu. Nothing of the game
-# is read; the list holds names and keys only.
+# Writes src\roster.rs from Modmee's plugins/modmee_people.txt.
 #
-#   powershell -File tools\gen-roster.ps1 -Names <path to names.json>
-param([Parameter(Mandatory)][string]$Names)
+#   powershell -File tools\gen-roster.ps1 -People <path to modmee_people.txt>
+param([Parameter(Mandatory)][string]$People)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $PSScriptRoot
+
+# The game's model key is the low 64 bits of MurmurHash3 x64 128 with seed 0.
+# See Austin Appleby's public-domain MurmurHash3 and Modmee's name64.py.
+Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+
+public static class RosterModelKey
+{
+    private const ulong C1 = 0x87c37b91114253d5UL;
+    private const ulong C2 = 0x4cf5ad432745937fUL;
+
+    private static ulong Rotate(ulong value, int bits)
+    {
+        return (value << bits) | (value >> (64 - bits));
+    }
+
+    private static ulong Mix(ulong value)
+    {
+        unchecked
+        {
+            value = (value ^ (value >> 33)) * 0xff51afd7ed558ccdUL;
+            value = (value ^ (value >> 33)) * 0xc4ceb9fe1a85ec53UL;
+            return value ^ (value >> 33);
+        }
+    }
+
+    public static ulong FromName(string model)
+    {
+        byte[] bytes = Encoding.ASCII.GetBytes(model);
+        ulong h1 = 0, h2 = 0;
+        int offset = 0;
+        unchecked
+        {
+            for (; offset + 16 <= bytes.Length; offset += 16)
+            {
+                h1 ^= Rotate(BitConverter.ToUInt64(bytes, offset) * C1, 31) * C2;
+                h1 = (Rotate(h1, 27) + h2) * 5 + 0x52dce729;
+                h2 ^= Rotate(BitConverter.ToUInt64(bytes, offset + 8) * C2, 33) * C1;
+                h2 = (Rotate(h2, 31) + h1) * 5 + 0x38495ab5;
+            }
+
+            ulong low = 0, high = 0;
+            int remaining = bytes.Length - offset;
+            for (int i = 0; i < Math.Min(remaining, 8); i++)
+                low |= (ulong)bytes[offset + i] << (i * 8);
+            for (int i = 8; i < remaining; i++)
+                high |= (ulong)bytes[offset + i] << ((i - 8) * 8);
+
+            h1 ^= Rotate(low * C1, 31) * C2;
+            h2 ^= Rotate(high * C2, 33) * C1;
+            h1 ^= (ulong)bytes.Length;
+            h2 ^= (ulong)bytes.Length;
+            h1 += h2;
+            h2 += h1;
+            return Mix(h1) + Mix(h2);
+        }
+    }
+}
+'@
 
 # The ids and names the earlier versions gave the characters they offered: kept, so that a settings
 # file of an earlier version still names the same character.
@@ -19,14 +76,7 @@ $kept = @{
     'cs_mia_caminos'           = @('mia', 'Mia')
     'cs_lori_heder'            = @('lori', 'Lori')
 }
-# Not a character: the stand-in the game uses in cutscenes.
-$left_out = @('cs_null')
-
-# Women and men, told by the name alone (2026-12-07; nothing in the list says it, and nothing of
-# the game was read for it). Everyone in neither list is "not told by the name": a role
-# ("Hotel Bartender") or a name that can be either ("Jordan"). The picker puts a lead's own kind
-# first and marks the other kind as experimental; a wrong entry here only puts someone in the
-# wrong group.
+# Existing classifications for story models without a gender label in Modmee.
 $women = -split @'
 alicia andrea annabelle bianca_celestino briana cal_sister camila_fuentes cecilia_richardson
 cellerica_cassie cellerica_jenna cellerica_lauren cellerica_megan cellerica_natalie cerise darianna
@@ -52,34 +102,43 @@ kenny_brewster kent_andrews kent_paul kenton_rees kevin_kueh kordell_grant kyle 
 lavaughn levi little_sal lucia_dad luis maleek_rivers manny_muscles manuel marcel marco
 mario_the_dancer marv_carpenter mattia merman mike_jimenez mister_mangrove moses_watkins naked_john
 nate_bozer noah nolan_crockett omar_dawoud papa_audacity percy pete_galecki phil_cassidy phil_jr
-pilot_pete rafanavarro randy_kozlov raul raymond ricky_billysgang ricky_miller rob_car_salesman
+pilot_pete randy_kozlov raul raymond ricky_billysgang ricky_miller rob_car_salesman
 rocky_chavez roman_olson roscoe royce santiago_lamora santino shane theo thiago todd_bancroft tyler
 tyrone_havenall tyrone_russo vinny_capsik wade_howard wesley_simmons wyman yago_jimenez
 yasmani_cabrera zach zeek
 '@
 
-$json = [IO.File]::ReadAllText($Names, [Text.Encoding]::UTF8) | ConvertFrom-Json
-$rows = foreach ($p in $json.peds.PSObject.Properties) {
-    $model = [string]$p.Value.model
-    if ($model -notlike 'cs_*' -or $left_out -contains $model) { continue }
-    $id = $model.Substring(3); $name = [string]$p.Value.name; $bare = $id
-    $kind = if ($women -contains $bare) { 'f' } elseif ($men -contains $bare) { 'm' } else { '?' }
-    if ($kept.ContainsKey($model)) { $id = $kept[$model][0]; $name = $kept[$model][1] }
-    if (-not $name) { $name = $id }
-    [pscustomobject]@{ Id = $id; Name = $name; Key = [Convert]::ToUInt64($p.Name.Substring(2), 16); Kind = $kind; Bare = $bare }
+$titleCase = [Globalization.CultureInfo]::InvariantCulture.TextInfo
+$rows = foreach ($line in Get-Content -LiteralPath $People -Encoding UTF8) {
+    $line = $line.Trim()
+    if (-not $line -or $line.StartsWith('#') -or $line.StartsWith(';')) { continue }
+
+    $parts = $line -split '=', 2
+    $model = $parts[0].Trim().ToLowerInvariant()
+    if ($model -cnotmatch '^[a-z0-9_]+$') { throw "Invalid model name: $model" }
+    if ($model -eq 'cs_null') { continue } # Cutscene stand-in.
+
+    $id = $model -replace '^cs_', ''
+    $label = if ($parts.Count -eq 2) { $parts[1].Trim() } else { '' }
+    $kind = if ($label -match '\bwoman\b') { 'f' }
+        elseif ($label -match '\bman\b') { 'm' }
+        elseif ($model -match '^[a-z]+_([fm])_[moxyz]_') { $Matches[1] }
+        elseif ($model -like 'cs_*' -and $women -contains $id) { 'f' }
+        elseif ($model -like 'cs_*' -and $men -contains $id) { 'm' }
+        else { '?' }
+    $name = if ($label) { $label } else { $titleCase.ToTitleCase($id.Replace('_', ' ')) }
+    if ($kept.ContainsKey($model)) { $id, $name = $kept[$model] }
+    [pscustomobject]@{ Id = $id; Name = $name; Key = [RosterModelKey]::FromName($model); Kind = $kind }
 }
-$rows = $rows | Sort-Object @{ Expression = { $_.Name.ToLowerInvariant() } }, Id
-if (($rows.Id | Sort-Object -Unique).Count -ne @($rows).Count) { throw 'two characters with the same id' }
-$unknown = @($women + $men | Where-Object { $rows.Bare -notcontains $_ }); if ($unknown) { throw "named as a woman or a man but not in the list: $($unknown -join ', ')" }
-$both = @($women | Where-Object { $men -contains $_ }); if ($both) { throw "named as both: $($both -join ', ')" }
+$rows = @($rows | Sort-Object Name, Id)
+if (-not $rows.Count) { throw 'No character models found' }
+if (($rows.Id | Sort-Object -Unique).Count -ne $rows.Count) { throw 'Two characters with the same id' }
+if (($rows.Key | Sort-Object -Unique).Count -ne $rows.Count) { throw 'Two characters with the same model key' }
 
 $sb = New-Object Text.StringBuilder
-[void]$sb.Append("//! The story characters the mod offers: id (as the settings file names it), name (as the menu`n")
-[void]$sb.Append("//! shows it) and 64-bit model key. Written by tools\gen-roster.ps1 from the ``peds`` list of`n")
-[void]$sb.Append("//! Menyoo DX12 3.1.0's names.json (joeplenty/menyoo-dx12, MIT licence): its models named cs_*.`n")
-[void]$sb.Append("//! Sorted by name. Not every one of them can be worn: the menu says so when one cannot.`n")
-[void]$sb.Append("//! The last field: b'f' a woman, b'm' a man, b'?' not told by the name (the lists are in the`n")
-[void]$sb.Append("//! script; they were made from the names alone).`n`n")
+[void]$sb.Append("//! Generated by tools\gen-roster.ps1 from Modmee's plugins/modmee_people.txt.`n")
+[void]$sb.Append("//! Each row holds the settings ID, menu label, 64-bit model key and gender group.`n")
+[void]$sb.Append("//! Gender groups use b'f' for women, b'm' for men and b'?' when unspecified.`n`n")
 [void]$sb.Append("#[rustfmt::skip]`npub const ALL: &[(&str, &str, u64, u8)] = &[`n")
 foreach ($r in $rows) {
     $n = $r.Name.Replace('\', '\\').Replace('"', '\"')

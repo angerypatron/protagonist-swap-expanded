@@ -14,14 +14,12 @@ pub enum Wardrobe {
 }
 
 /// A character a lead can wear the look of: the name in the file, the name in the menu, and the
-/// game's 64-bit key of the character's model (0: the lead as the game has them). The keys are
-/// those of Menyoo DX12 3.1.0's names.json (MIT), whose keys for cs_vicki and the two leads are
-/// the ones this mod had already.
+/// game's 64-bit key of the character's model (0: the lead as the game has them).
 pub struct Character {
     pub id: &'static str,
     pub name: &'static str,
     pub key: u64,
-    /// b'f' a woman, b'm' a man, b'?' not told by the name; 0 for the lead.
+    /// b'f' a woman, b'm' a man, b'?' unspecified, 0 for the current lead.
     pub kind: u8,
 }
 
