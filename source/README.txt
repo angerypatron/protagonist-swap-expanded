@@ -1,4 +1,4 @@
-Source of the Protagonist Swap Mod, licensed GPL-3.0-or-later.
+Source of Protagonist Swap Mod Alpha 2.4, licensed GPL-3.0-or-later.
 
 Build with cargo build --release --locked in the source directory using the
 64-bit Windows Rust MSVC toolchain. The resulting DLL is

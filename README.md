@@ -1,4 +1,4 @@
-# Protagonist Swap Mod — Alpha 2.3
+# Protagonist Swap Mod — Alpha 2.4
 
 Swap Lucia or Jason's appearance using the **F5 character picker**. The expanded roster includes **2,197 models** from Modmee, including named characters, all 332 unnamed roles, and ambient NPCs.
 
@@ -45,7 +45,7 @@ All taken in the game with the mod, in its own story scenes and gameplay. They s
 
 ## Install
 
-For the expanded roster, download the DLL for your loader from the repository and follow **Installing by hand** below. [CNF DLL](for-CNF/winmm.dll) · [Darner DLL](for-Darner/protagonist-swap.dll) · [VODKA DLL](for-VODKA/protagonist-swap.dll)
+For Alpha 2.4, download the DLL for your loader from the repository and follow **Installing by hand** below. [CNF DLL](for-CNF/winmm.dll) · [Darner DLL](for-Darner/protagonist-swap.dll) · [VODKA DLL](for-VODKA/protagonist-swap.dll)
 
 For a packaged release, download and unzip the full archive before running its installer. [Releases](https://github.com/angerypatron/protagonist-swap-expanded/releases)
 
@@ -159,7 +159,7 @@ A save made as another character keeps that character's clothes as the protagoni
 - **After switching between Lucia and Jason** with their own body on both, if a bar looks wrong, save and load once.
 - **A change of Body or Moves applies after a load**, not at once.
 
-## Unreleased
+## New in alpha 2.4
 
 - **Expanded character picker.** Lucia and Jason can each choose from 2,197 models in the Modmee roster, up from 312. The list adds all 332 unnamed roles with their gender labels, plus ambient NPCs. The CNF, Darner, and VODKA DLLs include the expanded roster.
 
