@@ -172,6 +172,7 @@ A save made as another character keeps that character's clothes as the protagoni
 - **Expanded character picker.** Lucia and Jason can each choose from 2,197 models in the Modmee roster, up from 312. The list adds all 332 unnamed roles with their gender labels, plus ambient NPCs. The CNF, Darner, and VODKA DLLs include the expanded roster.
 - **Faster keyboard navigation.** Switch roster categories, jump straight to the first or last match, or narrow results with multiple search terms. Long character names wrap in the picker and on the protagonist cards.
 - **Full outfit range.** The menu can select and save up to 128 outfits per model, indexed from 0 to 127.
+- **Outfit switching fix.** Selecting another outfit in F5 now uses the selected model's wardrobe key, fixing a regression that could leave the character stuck in outfit 0.
 
 ## New in alpha 2.3
 

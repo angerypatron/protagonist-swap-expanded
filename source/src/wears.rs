@@ -594,6 +594,7 @@ impl Lead {
         if let Ok(mut rb) = self.rebased.lock() {
             rb.invalidate();
         }
+        self.filed.store(filed as usize, Relaxed);
         self.looks.store(count, Relaxed);
         // `loaded` is left as it is: the files are asked for again when the lead's ped is
         // built this session, as the built-in mod and alpha 4.0 did.
