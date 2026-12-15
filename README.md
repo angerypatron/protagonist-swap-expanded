@@ -1,8 +1,8 @@
 # Protagonist Swap Mod — Alpha 2.3
 
-Play the game with **any story character in place of Lucia or Jason**: their own face, body, hair and outfits, with the protagonist's moves, phone, missions and cutscenes unchanged.
+Swap Lucia or Jason's appearance using the **F5 character picker**. The expanded roster includes **2,197 models** from Modmee, including named characters, all 332 unnamed roles, and ambient NPCs.
 
-**New: their own body.** Set **Body** to the character's own in F5 and they play on their own skeleton, at their own height and build, while the game still treats them as Lucia or Jason: the voice, fighting, health, stamina and focus carry over.
+Choose each protagonist separately. Wearable characters bring their own face, hair, and outfits. The optional **Own** body setting uses the chosen character's height, build, and skeleton.
 
 It is **one file you drop in**. It works with the **official Darner**, with **CNF** (larp) and with **VODKA**, and has its own menu on **F5** (or a key of your choice).
 
@@ -15,10 +15,6 @@ It is **one file you drop in**. It works with the **official Darner**, with **CN
 **VODKA** is a separate project too; get it at https://github.com/skuza-oss/vodka
 
 ## Who you can play as
-
-The picker offers 2,197 models from Modmee's roster, including named characters, unnamed roles, and ambient NPCs. Lucia and Jason are set separately, and either can stay as themselves.
-
-The list is in groups:
 
 - **Main cast**: the characters from earlier versions, and the tested ones.
 
@@ -49,7 +45,9 @@ All taken in the game with the mod, in its own story scenes and gameplay. They s
 
 ## Install
 
-Download `ProtagonistSwapMod-alpha2.2.zip` from the Releases page and **unzip the whole thing**.
+For the expanded roster, download the DLL for your loader from the repository and follow **Installing by hand** below. [CNF DLL](for-CNF/winmm.dll) · [Darner DLL](for-Darner/protagonist-swap.dll) · [VODKA DLL](for-VODKA/protagonist-swap.dll)
+
+For a packaged release, download and unzip the full archive before running its installer. [Releases](https://github.com/angerypatron/protagonist-swap-expanded/releases)
 
 **CNF (larp):** drag your CNF folder onto **`Install for CNF.cmd`**. (Or double-click it and paste the folder's path.)
 
