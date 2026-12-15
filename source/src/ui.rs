@@ -17,18 +17,19 @@
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering::Relaxed};
+use crate::roster::Category;
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen, CreateRoundRectRgn,
-    CreateSolidBrush, DeleteDC, DeleteObject, EndPaint,
+    CreateSolidBrush, DeleteDC, DeleteObject, DrawTextW, DT_CALCRECT, DT_NOPREFIX, DT_WORDBREAK, EndPaint,
     FillRect, GetTextExtentPoint32W, HDC, InvalidateRect, PAINTSTRUCT, PS_SOLID, RoundRect, SelectObject, SetBkMode,
     SRCCOPY, SetPixelV, SetTextColor, SetWindowRgn, TextOutW, TRANSPARENT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_BACK, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SPACE, VK_TAB,
+    GetAsyncKeyState, VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB,
     VK_UP,
 };
 use windows_sys::Win32::UI::Input::XboxController::{
@@ -55,6 +56,7 @@ static OVERLAY: AtomicUsize = AtomicUsize::new(0);
 /// been typed into its search; what the mouse wheel has turned since it was last read.
 static PICK: AtomicUsize = AtomicUsize::new(0);
 static PICK_AT: AtomicUsize = AtomicUsize::new(0);
+static PICK_CATEGORY: AtomicUsize = AtomicUsize::new(0);
 static QUERY: Mutex<String> = Mutex::new(String::new());
 static WHEEL: AtomicI32 = AtomicI32::new(0);
 /// Whether the menu was last driven with the pad: the key hints then name the pad's buttons.
@@ -92,7 +94,7 @@ const ACCENT: u32 = rgb(0xE0, 0x38, 0x7F);
 const CAUTION: u32 = rgb(0xD9, 0xA0, 0x5B);
 
 // The measures, all on a 4 px grid.
-const WIDTH: i32 = 560;
+const WIDTH: i32 = 640;
 const HEAD_H: i32 = 48;
 const EDGE: i32 = 20;
 /// A card: 8 px from the window's edge, 4 px of padding, its rows 12 px further in.
@@ -104,8 +106,8 @@ const ROLE_H: i32 = 76;
 const ROW_H: i32 = 32;
 const FOOT_H: i32 = 76;
 const PICK_ROWS: usize = 10;
-const PICK_TOP: i32 = HEAD_H + 12 + 36 + 4;
-const PICK_HEIGHT: i32 = PICK_TOP + PICK_ROWS as i32 * ROW_H + 4 + 44;
+const PICK_TOP: i32 = HEAD_H + 12 + 36 + 36;
+const PICK_HEIGHT: i32 = PICK_TOP + PICK_ROWS as i32 * ROW_H + 4 + 64;
 /// The tallest the window gets (both cards open).
 const MOST_HEIGHT: i32 = 720;
 
@@ -378,29 +380,35 @@ fn group_name(lead: usize, group: Group) -> &'static str {
     }
 }
 
-/// The picker's lines for what is typed. Nothing typed: the lead, the characters last picked,
-/// then everyone by group. Something typed: the characters whose name has a word that begins
-/// with it, then those whose name or id holds it, still by group.
-fn lines(lead: usize, typed: &str) -> Vec<Line> {
+const PICK_CATEGORIES: [(&str, Option<Category>); 3] = [
+    ("All", None),
+    ("Story", Some(Category::Story)),
+    ("Ambient", Some(Category::Ambient)),
+];
+
+/// Filter by category and search text, then order matches by the lead's existing gender groups.
+fn lines(lead: usize, typed: &str, category: Option<Category>) -> Vec<Line> {
     let roster = settings::roster(lead);
     let q = typed.to_lowercase();
     let mut out = Vec::new();
+    let eligible = roster.iter().enumerate().filter(|(_, c)| category.is_none_or(|kind| c.category == kind));
     let found: Vec<usize> = if q.is_empty() {
-        (0..roster.len()).collect()
+        eligible.map(|(i, _)| i).collect()
     } else {
+        let terms: Vec<_> = q.split_ascii_whitespace().collect();
         let (mut begins, mut holds) = (Vec::new(), Vec::new());
-        for (i, c) in roster.iter().enumerate() {
+        for (i, c) in eligible {
             let name = c.name.to_lowercase();
-            if name.split(' ').any(|word| word.starts_with(&q)) {
+            if terms.iter().all(|term| name.split_whitespace().chain(c.id.split('_')).any(|word| word.starts_with(term))) {
                 begins.push(i);
-            } else if name.contains(&q) || c.id.contains(&q) {
+            } else if terms.iter().all(|term| name.contains(term) || c.id.contains(term)) {
                 holds.push(i);
             }
         }
         begins.extend(holds);
         begins
     };
-    if q.is_empty() {
+    if q.is_empty() && category.is_none() {
         out.push(Line::Entry(0));
         let recent: Vec<usize> = settings::recent(lead);
         if !recent.is_empty() {
@@ -425,6 +433,28 @@ fn entries(lines: &[Line]) -> Vec<(usize, usize)> {
     lines.iter().enumerate().filter_map(|(n, l)| if let Line::Entry(i) = l { Some((n, *i)) } else { None }).collect()
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picker_filters_each_lead_by_category_and_model_tokens() {
+        for lead in 0..settings::LEADS {
+            let roster = settings::roster(lead);
+            let ambient = entries(&lines(lead, "", Some(Category::Ambient)));
+            assert_eq!(ambient.len(), 1812);
+            assert_eq!(ambient.iter().filter(|&&(_, i)| roster[i].name.starts_with("Unnamed ")).count(), 332);
+
+            let result = entries(&lines(lead, "00 keysstash aft", Some(Category::Ambient)));
+            let ids: Vec<_> = result.iter().map(|&(_, i)| roster[i].id).collect();
+            assert_eq!(ids.len(), 2);
+            assert!(ids.contains(&"aft_keysstash_f_00"));
+            assert!(ids.contains(&"aft_keysstash_m_00"));
+            assert!(entries(&lines(lead, "00 keysstash aft", Some(Category::Story))).is_empty());
+        }
+    }
+}
+
 fn query() -> String {
     QUERY.lock().map(|q| q.clone()).unwrap_or_default()
 }
@@ -435,7 +465,8 @@ fn open_picker(lead: usize) {
         q.clear();
     }
     let now = settings::character_index(lead);
-    let all = lines(lead, "");
+    PICK_CATEGORY.store(0, Relaxed);
+    let all = lines(lead, "", None);
     let at = entries(&all).iter().position(|e| e.1 == now).unwrap_or(0);
     PICK_AT.store(at, Relaxed);
     WHEEL.store(0, Relaxed);
@@ -512,6 +543,26 @@ impl Draw {
             TextOutW(self.dc, x, r.top + (r.bottom - r.top - cy) / 2, w.as_ptr(), w.len() as i32);
         }
         cx
+    }
+
+    fn wrapped_label(&self, r: RECT, s: &str, color: u32, fonts: &[*mut core::ffi::c_void]) {
+        let text = wide(s);
+        let flags = DT_WORDBREAK | DT_NOPREFIX;
+        // Measure each font in the same box and with the same wrapping rules used to draw it.
+        unsafe {
+            SetTextColor(self.dc, color);
+            for (i, &font) in fonts.iter().enumerate() {
+                SelectObject(self.dc, font);
+                let mut measured = r;
+                DrawTextW(self.dc, text.as_ptr(), text.len() as i32, &mut measured, flags | DT_CALCRECT);
+                let height = measured.bottom - measured.top;
+                if (height <= r.bottom - r.top && measured.right <= r.right) || i + 1 == fonts.len() {
+                    let top = r.top + ((r.bottom - r.top - height) / 2).max(0);
+                    DrawTextW(self.dc, text.as_ptr(), text.len() as i32, &mut RECT { top, ..r }, flags);
+                    break;
+                }
+            }
+        }
     }
 
     /// The place chosen: a raised surface with a lighter top edge, and the accent's tick.
@@ -613,7 +664,8 @@ unsafe fn paint(hwnd: HWND) {
     if pick != 0 {
         let lead = pick - 1;
         let (roster, typed) = (settings::roster(lead), query());
-        let all = lines(lead, &typed);
+        let category = PICK_CATEGORY.load(Relaxed);
+        let all = lines(lead, &typed, PICK_CATEGORIES[category].1);
         let list = entries(&all);
         let at = PICK_AT.load(Relaxed).min(list.len().saturating_sub(1));
         let can_preview = crate::wears::can_live_preview(lead);
@@ -628,9 +680,21 @@ unsafe fn paint(hwnd: HWND) {
         if typed.is_empty() {
             d.text(RECT { left: caret + 4, ..inner }, At::Left, "Search", MUTED, d.normal);
         }
-        let total = roster.len() - 1;
-        let count = if typed.is_empty() { total.to_string() } else { format!("{} of {total}", list.len()) };
+        let count = list.iter().map(|&(_, i)| i).collect::<std::collections::HashSet<_>>().len().to_string();
         d.text(inner, At::Right, &count, MUTED, d.small);
+        let mut tab_x = EDGE;
+        let tab_y = search.bottom + 4;
+        for (i, &(label, _)) in PICK_CATEGORIES.iter().enumerate() {
+            let right = tab_x + d.size(label, d.normal).0 + 16;
+            let tab_box = RECT { left: tab_x, top: tab_y, right, bottom: tab_y + 24 };
+            if i == category {
+                d.round(tab_box, 4, RAISED, Some(HAIR));
+            }
+            d.text(tab_box, At::Middle, label, if i == category { TEXT } else { MUTED }, d.normal);
+            tab_x = right + 4;
+        }
+        let tab_keys: &[&str] = if pad { &["X", "Y"] } else { &["Shift", "←", "→"] };
+        d.hint_right(WIDTH - EDGE, tab_y + 2, tab_keys, "Category");
         let here = list.get(at).map_or(0, |e| e.0);
         let first = here.saturating_sub(PICK_ROWS / 2).min(all.len().saturating_sub(PICK_ROWS));
         for (n, line) in all.iter().enumerate().skip(first).take(PICK_ROWS) {
@@ -648,7 +712,6 @@ unsafe fn paint(hwnd: HWND) {
                         d.chosen(r);
                     }
                     let name = if *i == 0 { ["Herself", "Himself"][lead] } else { roster[*i].name };
-                    d.text(inner, At::Left, name, if is_here { TEXT } else { SECOND }, d.normal);
                     let (meta, meta_color) = if *i == settings::committed_character_index(lead) {
                         ("Playing now", MUTED)
                     } else if settings::preview_index(lead) == Some(*i) {
@@ -660,6 +723,8 @@ unsafe fn paint(hwnd: HWND) {
                     } else {
                         ("", MUTED)
                     };
+                    let right = if meta.is_empty() { inner.right } else { inner.right - d.size(meta, d.small).0 - 12 };
+                    d.wrapped_label(RECT { right, ..inner }, name, if is_here { TEXT } else { SECOND }, &[d.normal, d.small]);
                     d.text(inner, At::Right, meta, meta_color, d.small);
                 }
             }
@@ -676,11 +741,10 @@ unsafe fn paint(hwnd: HWND) {
             let offset = (span - size) * first as i32 / (all.len() - PICK_ROWS) as i32;
             d.round(RECT { left: WIDTH - 12, top: top + offset, right: WIDTH - 8, bottom: top + offset + size }, 2, RAISED, None);
         }
-        let y = PICK_HEIGHT - 36;
+        let y = PICK_HEIGHT - 56;
         let mut x = EDGE;
         if pad {
             x = d.hint(x, y, &["D-pad"], "Move");
-            x = d.hint(x, y, &["X", "Y"], "Group");
             if can_preview {
                 x = d.hint(x, y, &["LB"], "Preview");
             }
@@ -692,6 +756,8 @@ unsafe fn paint(hwnd: HWND) {
                 x = d.hint(x, y, &["Tab"], "Preview");
             }
             x = d.hint(x, y, &["Enter"], "Choose");
+            let page = d.hint(EDGE, y + 24, &["PgUp", "PgDn"], "Page");
+            d.hint(page, y + 24, &["Home", "End"], "First / last");
         }
         if !can_preview {
             let note = if settings::body_theirs(lead) {
@@ -723,10 +789,8 @@ unsafe fn paint(hwnd: HWND) {
                     }
                     let inner = RECT { left: r.left + 12, top: r.top, right: r.right - 12, bottom: r.bottom };
                     d.text(RECT { top: r.top + 12, bottom: r.top + 28, ..inner }, At::Left, name, MUTED, d.small);
-                    d.text(RECT { top: r.top + 32, bottom: r.top + 64, ..inner }, At::Left, &value, TEXT, d.name);
-                    // At the right, on the name's line: what there is to say of the character,
-                    // or, when this is the place chosen, how to change it.
-                    let side = RECT { top: r.top + 40, bottom: r.top + 60, ..inner };
+                    d.wrapped_label(RECT { top: r.top + 30, bottom: r.bottom - 6, ..inner }, &value, TEXT, &[d.name, d.normal, d.small]);
+                    let side = RECT { top: r.top + 10, bottom: r.top + 30, ..inner };
                     let note = plays_note(*lead);
                     if !note.is_empty() {
                         d.text(side, At::Right, note, CAUTION, d.small);
@@ -867,8 +931,7 @@ pub fn run() {
     // Research (test 7): F6 starts a search of the game's memory (`wears::research_scan`).
     let mut f6_before = false;
     let mut tab_before = false;
-    // The picker's other keys: Escape, Backspace, Page Up, Page Down, Space, then A to Z and 0 to 9.
-    let mut more: Vec<u16> = vec![VK_ESCAPE, VK_BACK, VK_PRIOR, VK_NEXT, VK_SPACE];
+    let mut more: Vec<u16> = vec![VK_ESCAPE, VK_BACK, VK_PRIOR, VK_NEXT, VK_SPACE, VK_HOME, VK_END];
     more.extend(0x41u16..=0x5A);
     more.extend(0x30u16..=0x39);
     let mut more_before = vec![false; more.len()];
@@ -992,7 +1055,7 @@ pub fn run() {
                 }
             }
             dirty = true;
-        } else if picking() {
+        } else if picking() && (by_pad || by_keys || tab_pressed || again.iter().any(|&held| held) || WHEEL.load(Relaxed).abs() >= 40) {
             // The picker: letters and digits go into the search, the arrows and the wheel move
             // among the characters it leaves, Enter or A takes one, Escape or B goes back.
             let lead = PICK.load(Relaxed) - 1;
@@ -1001,11 +1064,11 @@ pub fn run() {
             if more_pressed[1] {
                 typed.pop();
             }
-            if more_pressed[4] && !typed.is_empty() && typed.len() < 24 {
+            if more_pressed[4] && !typed.is_empty() && !typed.ends_with(' ') && typed.len() < 32 {
                 typed.push(' ');
             }
-            for (i, vk) in more.iter().enumerate().skip(5) {
-                if more_pressed[i] && typed.len() < 24 {
+            for (i, vk) in more.iter().enumerate().skip(7) {
+                if more_pressed[i] && typed.len() < 32 {
                     typed.push((*vk as u8 as char).to_ascii_lowercase());
                 }
             }
@@ -1016,7 +1079,18 @@ pub fn run() {
                 PICK_AT.store(0, Relaxed);
                 dirty = true;
             }
-            let all = lines(lead, &typed);
+            let shift = unsafe { GetAsyncKeyState(VK_SHIFT.into()) } < 0;
+            let previous_category = (shift && pressed[3]) || pad_on(XINPUT_GAMEPAD_X);
+            let next_category = (shift && pressed[4]) || pad_on(XINPUT_GAMEPAD_Y);
+            let category = PICK_CATEGORY.load(Relaxed);
+            let step = next_category as isize - previous_category as isize;
+            let next = (category as isize + step).rem_euclid(PICK_CATEGORIES.len() as isize) as usize;
+            if next != category {
+                PICK_CATEGORY.store(next, Relaxed);
+                PICK_AT.store(0, Relaxed);
+                dirty = true;
+            }
+            let all = lines(lead, &typed, PICK_CATEGORIES[next].1);
             let list = entries(&all);
             let last = list.len().saturating_sub(1);
             let at = PICK_AT.load(Relaxed).min(last);
@@ -1028,29 +1102,20 @@ pub fn run() {
                 to += 1;
             }
             let page = PICK_ROWS as i64 - 2;
-            if pressed[3] || more_pressed[2] || pad_on(XINPUT_GAMEPAD_DPAD_LEFT) {
+            if (pressed[3] && !shift) || more_pressed[2] || pad_on(XINPUT_GAMEPAD_DPAD_LEFT) {
                 to -= page;
             }
-            if pressed[4] || more_pressed[3] || pad_on(XINPUT_GAMEPAD_DPAD_RIGHT) {
+            if (pressed[4] && !shift) || more_pressed[3] || pad_on(XINPUT_GAMEPAD_DPAD_RIGHT) {
                 to += page;
             }
             // The wheel: three characters a notch.
             let turned = WHEEL.swap(0, Relaxed);
             to -= i64::from(turned / 40);
             WHEEL.fetch_add(turned % 40, Relaxed);
-            // X and Y on the pad: to the first character of the group before, or of the next.
-            let group_start = |line: usize| (0..=line).rev().find(|&n| matches!(all[n], Line::Head(_))).unwrap_or(0);
-            if let Some(&(line, _)) = list.get(at) {
-                if pad_on(XINPUT_GAMEPAD_Y) {
-                    if let Some(next) = (line + 1..all.len()).find(|&n| matches!(all[n], Line::Head(_))) {
-                        to = list.iter().position(|e| e.0 > next).unwrap_or(last) as i64;
-                    }
-                }
-                if pad_on(XINPUT_GAMEPAD_X) {
-                    let start = group_start(line);
-                    let before_it = if start == 0 { 0 } else { group_start(start - 1) };
-                    to = list.iter().position(|e| e.0 >= before_it).unwrap_or(0) as i64;
-                }
+            if more_pressed[5] {
+                to = 0;
+            } else if more_pressed[6] {
+                to = last as i64;
             }
             let to = to.clamp(0, last as i64) as usize;
             if to != at {
@@ -1095,7 +1160,7 @@ pub fn run() {
                     }
                 }
             }
-        } else if OPEN.load(Relaxed) {
+        } else if OPEN.load(Relaxed) && !picking() {
             let list = items();
             let row = ROW.load(Relaxed).min(list.len() - 1);
             let item = list[row];

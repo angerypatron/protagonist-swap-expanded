@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::Relaxed};
+use crate::roster::Category;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wardrobe {
@@ -21,6 +22,7 @@ pub struct Character {
     pub key: u64,
     /// b'f' a woman, b'm' a man, b'?' unspecified, 0 for the current lead.
     pub kind: u8,
+    pub category: Category,
 }
 
 /// The leads: 0 Lucia, 1 Jason.
@@ -55,10 +57,10 @@ pub enum Group {
 pub fn roster(lead: usize) -> &'static [Character] {
     ROSTERS[lead].get_or_init(|| {
         let all = crate::roster::ALL;
-        let make = |c: &(&'static str, &'static str, u64, u8)| Character { id: c.0, name: c.1, key: c.2, kind: c.3 };
-        let mut list = vec![Character { id: ["lucia", "jason"][lead], name: ["Lucia (herself)", "Jason (himself)"][lead], key: 0, kind: 0 }];
+        let make = |&(id, name, key, kind, category)| Character { id, name, key, kind, category };
+        let mut list = vec![Character { id: ["lucia", "jason"][lead], name: ["Lucia (herself)", "Jason (himself)"][lead], key: 0, kind: 0, category: Category::Story }];
         list.extend(TESTED[lead].iter().filter_map(|id| all.iter().find(|c| c.0 == *id)).map(make));
-        list.push(Character { id: ["jason", "lucia"][lead], name: ["Jason", "Lucia"][lead], key: LEAD_KEYS[1 - lead], kind: OWN_KIND[1 - lead] });
+        list.push(Character { id: ["jason", "lucia"][lead], name: ["Jason", "Lucia"][lead], key: LEAD_KEYS[1 - lead], kind: OWN_KIND[1 - lead], category: Category::Story });
         let rest = |kind: u8| all.iter().filter(move |c| c.3 == kind && !TESTED[lead].contains(&c.0));
         let other = if lead == 0 { b'm' } else { b'f' };
         list.extend(rest(OWN_KIND[lead]).map(make));

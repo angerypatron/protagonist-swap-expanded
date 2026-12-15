@@ -128,14 +128,22 @@ Lucia and Jason each have a card. Up/Down choose a row, Left/Right change it, F5
 
 | | Keyboard and mouse | Xbox controller |
 |---|---|---|
-| Find someone | type a few letters (Backspace deletes) | |
+| Find someone | Type parts of a name or model ID, separated by spaces in any order | |
 | Move | Up/Down, or the mouse wheel | D-pad Up/Down |
 | A page at a time | Left/Right or Page Up / Page Down | D-pad Left/Right |
-| Next or previous group | | Y / X |
+| First or last result | Home / End | |
+| Next or previous category | Shift + Right / Shift + Left | Y / X |
+| Preview when available | Tab | LB |
 | Choose | Enter | A |
 | Back without choosing | Esc | B |
 
-The characters you picked last are at the top, under **Recent**. A character the game gives no outfits is marked "Can't be worn". While the list is open the game sees no keys at all, so you can type.
+The picker has three categories.
+
+- **All** searches the full roster and shows your recent picks when the search box is empty.
+- **Story** shows the story models.
+- **Ambient** shows ambient NPCs and all 332 unnamed roles.
+
+Search stays within the selected category. Long names wrap in the picker and on the protagonist cards. While the picker is open, keyboard input goes to the menu.
 
 Your choices are kept in `protagonist-swap.ini` next to the mod file and apply again at the next start.
 
@@ -162,6 +170,7 @@ A save made as another character keeps that character's clothes as the protagoni
 ## New in alpha 2.4
 
 - **Expanded character picker.** Lucia and Jason can each choose from 2,197 models in the Modmee roster, up from 312. The list adds all 332 unnamed roles with their gender labels, plus ambient NPCs. The CNF, Darner, and VODKA DLLs include the expanded roster.
+- **Faster keyboard navigation.** Switch roster categories, jump straight to the first or last match, or narrow results with multiple search terms. Long character names wrap in the picker and on the protagonist cards.
 
 ## New in alpha 2.3
 
