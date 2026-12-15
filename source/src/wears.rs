@@ -57,7 +57,7 @@ const DRESS: usize = 0x019e_4e60;
 /// Where a model record keeps the hash its outfits are filed under.
 const RECORD_WARDROBE: usize = 0x21c;
 /// A character has at most this many looks, as far as is looked.
-const MOST_LOOKS: usize = 128;
+pub(crate) const MOST_LOOKS: usize = 128;
 
 /// Read-only registry addresses (verified in `watch.rs`) for reading a lead's live `BASE` slot.
 const REG_RECORDS: usize = 0x078a_ba10;

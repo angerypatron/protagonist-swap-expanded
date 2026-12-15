@@ -116,7 +116,7 @@ Without it, a scene with the character you play as shows them twice: you, and th
 Lucia and Jason each have a card. Up/Down choose a row, Left/Right change it, F5 (or your menu key) closes it. The line at the bottom says what the row you are on does, and the key hints follow what you used last, keyboard or controller. While the menu is open the game does not see those keys.
 
 - **Lucia plays as** / **Jason plays as**: the character, or Herself / Himself. Both start as themselves. Left/Right steps through the main cast; **Enter** (or A) opens the list of everyone.
-- **Outfit** (under a character): that character's own outfit, from 0. Picking one keeps it. Vicki has one more after her last, **Base skin**.
+- **Outfit** shows the outfits the game reports for the selected model. Use Left and Right to cycle through them, starting at 0. For example, `0 of 39` is the first of 40 outfits. The menu saves your selection, with a maximum index of 127. Vicki also has a **Base skin** option after her regular outfits.
 - **Wardrobe** (under a character): **On**, clothes from the game's wardrobe and shops go on the character; **Off**, the character stays in the outfit above. On is the default.
 - **Body** (under a character): Lucia's or Jason's skeleton (the default), or the character's own. Applies after a load. Not shown when Lucia plays as Jason or Jason as Lucia.
 - **Moves**: their own, the other protagonist's, or (with the character's own body) the character's. Applies after a load.
@@ -171,6 +171,7 @@ A save made as another character keeps that character's clothes as the protagoni
 
 - **Expanded character picker.** Lucia and Jason can each choose from 2,197 models in the Modmee roster, up from 312. The list adds all 332 unnamed roles with their gender labels, plus ambient NPCs. The CNF, Darner, and VODKA DLLs include the expanded roster.
 - **Faster keyboard navigation.** Switch roster categories, jump straight to the first or last match, or narrow results with multiple search terms. Long character names wrap in the picker and on the protagonist cards.
+- **Full outfit range.** The menu can select and save up to 128 outfits per model, indexed from 0 to 127.
 
 ## New in alpha 2.3
 

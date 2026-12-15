@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::Relaxed};
 use crate::roster::Category;
+use crate::wears::MOST_LOOKS;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Wardrobe {
@@ -395,7 +396,7 @@ pub fn reload() -> Option<String> {
         let line = line.split(';').next().unwrap_or("").trim();
         let Some((k, v)) = line.split_once('=') else { continue };
         let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
-        let number = v.parse::<usize>().ok().filter(|n| *n < 64);
+        let number = v.parse::<usize>().ok().filter(|n| *n < MOST_LOOKS);
         let named = |lead: usize| roster(lead).iter().position(|c| c.id == v);
         match k.as_str() {
             "mod" => RESTORE.store(matches!(v.as_str(), "off" | "0"), Relaxed),
@@ -491,7 +492,7 @@ pub fn set_look(lead: usize, n: usize) {
     let _held = FILE.lock().unwrap_or_else(|e| e.into_inner());
     PREVIEW_AT[lead].store(usize::MAX, Relaxed);
     PREVIEW_LOOK[lead].store(0, Relaxed);
-    LOOK[lead].store(n.min(63), Relaxed);
+    LOOK[lead].store(n.min(MOST_LOOKS - 1), Relaxed);
     WARDROBE[lead].store(0, Relaxed);
     save();
 }
@@ -583,14 +584,17 @@ mod tests {
         drop(_held);
 
         set_character(0, andrea_idx);
-        set_look(0, 3);
+        set_look(0, MOST_LOOKS - 1);
         assert_eq!(character_index(0), andrea_idx);
-        assert_eq!(look(0), 3);
+        assert_eq!(look(0), MOST_LOOKS - 1);
+        assert!(text_now().contains(&format!("lucia_look = {}", MOST_LOOKS - 1)));
+        set_look(0, MOST_LOOKS);
+        assert_eq!(look(0), MOST_LOOKS - 1);
 
         // Re-selecting the same character keeps the current outfit index.
         set_character(0, andrea_idx);
         assert_eq!(character_index(0), andrea_idx);
-        assert_eq!(look(0), 3);
+        assert_eq!(look(0), MOST_LOOKS - 1);
 
         // Switching to a different character resets look back to 0.
         set_character(0, vicki_idx);

@@ -223,7 +223,7 @@ fn plays_note(lead: usize) -> &'static str {
 fn outfits(lead: usize) -> usize {
     match crate::wears::looks(lead) {
         0 => 0,
-        n => n + crate::wears::extra_looks(lead),
+        n => (n + crate::wears::extra_looks(lead)).min(crate::wears::MOST_LOOKS),
     }
 }
 
