@@ -143,7 +143,7 @@ The picker has three categories.
 - **Story** shows the story models.
 - **Ambient** shows ambient NPCs and all 332 unnamed roles.
 
-Search stays within the selected category. Long names wrap in the picker and on the protagonist cards. While the picker is open, keyboard input goes to the menu.
+Search stays within the selected category and accepts hyphens and underscores. Long names wrap in the picker and on the protagonist cards. While the picker is open, keyboard input goes to the menu.
 
 Your choices are kept in `protagonist-swap.ini` next to the mod file and apply again at the next start.
 

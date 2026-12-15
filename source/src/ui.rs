@@ -29,8 +29,8 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB,
-    VK_UP,
+    GetAsyncKeyState, VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_OEM_MINUS, VK_PRIOR,
+    VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP,
 };
 use windows_sys::Win32::UI::Input::XboxController::{
     XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT,
@@ -451,6 +451,12 @@ mod tests {
             assert!(ids.contains(&"aft_keysstash_f_00"));
             assert!(ids.contains(&"aft_keysstash_m_00"));
             assert!(entries(&lines(lead, "00 keysstash aft", Some(Category::Story))).is_empty());
+
+            let hyphenated = entries(&lines(lead, "aft-keysstash woman", Some(Category::Ambient)));
+            assert_eq!(hyphenated.len(), 1);
+            assert_eq!(roster[hyphenated[0].1].id, "aft_keysstash_f_00");
+            let by_id = entries(&lines(lead, "aft_keysstash_f_00", Some(Category::Ambient)));
+            assert_eq!(by_id, hyphenated);
         }
     }
 }
@@ -934,6 +940,7 @@ pub fn run() {
     let mut more: Vec<u16> = vec![VK_ESCAPE, VK_BACK, VK_PRIOR, VK_NEXT, VK_SPACE, VK_HOME, VK_END];
     more.extend(0x41u16..=0x5A);
     more.extend(0x30u16..=0x39);
+    more.extend([VK_OEM_MINUS, VK_SUBTRACT]);
     let mut more_before = vec![false; more.len()];
     // How long Up or Down (key or D-pad) has been held, in frames: a held one moves on.
     let mut held: [u32; 2] = [0, 0];
@@ -1056,9 +1063,9 @@ pub fn run() {
             }
             dirty = true;
         } else if picking() && (by_pad || by_keys || tab_pressed || again.iter().any(|&held| held) || WHEEL.load(Relaxed).abs() >= 40) {
-            // The picker: letters and digits go into the search, the arrows and the wheel move
-            // among the characters it leaves, Enter or A takes one, Escape or B goes back.
+            // The picker takes search text and navigation separately.
             let lead = PICK.load(Relaxed) - 1;
+            let shift = unsafe { GetAsyncKeyState(VK_SHIFT.into()) } < 0;
             let mut typed = query();
             let before = typed.clone();
             if more_pressed[1] {
@@ -1069,7 +1076,12 @@ pub fn run() {
             }
             for (i, vk) in more.iter().enumerate().skip(7) {
                 if more_pressed[i] && typed.len() < 32 {
-                    typed.push((*vk as u8 as char).to_ascii_lowercase());
+                    let ch = match *vk {
+                        VK_OEM_MINUS if shift => '_',
+                        VK_OEM_MINUS | VK_SUBTRACT => '-',
+                        _ => (*vk as u8 as char).to_ascii_lowercase(),
+                    };
+                    typed.push(ch);
                 }
             }
             if typed != before {
@@ -1079,7 +1091,6 @@ pub fn run() {
                 PICK_AT.store(0, Relaxed);
                 dirty = true;
             }
-            let shift = unsafe { GetAsyncKeyState(VK_SHIFT.into()) } < 0;
             let previous_category = (shift && pressed[3]) || pad_on(XINPUT_GAMEPAD_X);
             let next_category = (shift && pressed[4]) || pad_on(XINPUT_GAMEPAD_Y);
             let category = PICK_CATEGORY.load(Relaxed);
