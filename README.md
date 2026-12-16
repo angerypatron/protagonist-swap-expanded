@@ -237,6 +237,12 @@ This mod grew out of [The Vicky Mod](https://github.com/Sweet-Victory/vicki-mod)
 
 ## Licence, source and credits
 
+The [Menyoo ped index](source/data/menyoo-peds.tsv) records all 2,714 keys from the `peds` section of Menyoo DX12 v4.3.1's `config/names.json`. It includes Menyoo's display labels and leaves the **Model** field blank when Menyoo supplies no internal model name. Use the lookup from the repository root. [Menyoo release](https://github.com/joeplenty/menyoo-dx12/releases/tag/v4.3.1) · [Bundled license](source/data/menyoo-dx12-LICENSE.txt)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File source/tools/find-menyoo-ped.ps1 0x08DF843E0D78A193
+```
+
 The mod is GPL-3.0-or-later (see `LICENSE`). The complete source is in `source\`; build it with `cargo build --release` in that folder.
 
 - The hook mechanism is ported from Darner (`callhook`, by TrustNo1 and Darner's contributors).
